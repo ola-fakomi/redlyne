@@ -29,13 +29,12 @@
 
 <h2>Permissions used</h2>
 <ul>
-  <li><strong>activeTab / scripting</strong> — to inject the properties panel into the current page so you can inspect and edit elements. No page content is ever sent anywhere.</li>
-  <li><strong>storage</strong> — to remember your panel preferences (theme, prompt format) in your local browser storage only.</li>
+  <li><strong>host_permissions (&lt;all_urls&gt;)</strong> — to inject the properties panel into any page you open, so you can inspect and edit elements regardless of domain. No page content is ever sent anywhere.</li>
   <li><strong>clipboardWrite</strong> — to copy the generated prompt to your clipboard when you click "Copy changes".</li>
 </ul>
 
 <h2>Local storage</h2>
-<p>Redlyne saves your panel preferences (dark/light mode, prompt format, rules mode, Tailwind hints toggle) to <code>localStorage</code> under the key <code>redlyne-theme</code> and related keys. This data never leaves your device.</p>
+<p>Redlyne saves your panel preferences (dark/light mode, prompt format, rules mode, Tailwind hints toggle) to the browser's <code>localStorage</code> API under the key <code>redlyne-settings</code>. No Chrome extension storage permission is used. This data never leaves your device.</p>
 
 <h2>Third-party services</h2>
 <p>None. Redlyne has no dependency on any third-party service.</p>

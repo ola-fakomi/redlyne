@@ -8,7 +8,7 @@ export default defineConfig({
     version: '0.0.3',
     // Note: the `key` field is intentionally omitted here — CWS rejects uploads containing it.
     // For local developer installs with a stable ID, add the key back manually or use a separate config.
-    permissions: ['clipboardWrite', 'storage', 'activeTab'],
+    permissions: ['clipboardWrite'],
     host_permissions: ['<all_urls>'],
     icons: {
       '16':  'icon-16.png',
