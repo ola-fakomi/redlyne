@@ -3,37 +3,25 @@
  * Falls back to computed values for cross-origin sheets.
  */
 
+import { readWinningValue } from './cascade';
+import { isPreviewSheet } from './overlay';
+
 /** Read a computed style value. Always returns something. */
-export function readComputed(el: Element, property: string): string {
-  return getComputedStyle(el).getPropertyValue(property).trim();
+export function readComputed(el: Element, property: string, pseudo: '' | '::before' | '::after' = ''): string {
+  return getComputedStyle(el, pseudo || null).getPropertyValue(property).trim();
 }
 
-/** Try to read the authored value from matched CSS rules. Returns null on failure. */
-export function readAuthored(el: Element, property: string): string | null {
+/**
+ * The authored value that actually applies (the cascade winner), ignoring
+ * Redlyne's own previews. Null when nothing authored applies, the winner is a
+ * keyword like `inherit`, or the rule lives in a cross-origin sheet.
+ */
+export function readAuthored(el: Element, property: string, pseudo: '' | '::before' | '::after' = ''): string | null {
   try {
-    const sheets = Array.from(document.styleSheets);
-    for (const sheet of sheets) {
-      let rules: CSSRuleList;
-      try {
-        rules = sheet.cssRules;
-      } catch {
-        continue; // cross-origin
-      }
-      for (const rule of Array.from(rules)) {
-        if (!(rule instanceof CSSStyleRule)) continue;
-        try {
-          if (!el.matches(rule.selectorText)) continue;
-        } catch {
-          continue;
-        }
-        const val = rule.style.getPropertyValue(property).trim();
-        if (val) return val;
-      }
-    }
+    return readWinningValue(el, property, pseudo, isPreviewSheet);
   } catch {
-    // ignore
+    return null;
   }
-  return null;
 }
 
 /** Detect which Tailwind classes are on an element (heuristic: class names

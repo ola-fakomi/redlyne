@@ -20,6 +20,8 @@ import {
   readTextPreview,
   detectFramework,
 } from './styleReader';
+import { withoutPreviews } from './overlay';
+import { isNoOp } from './noOp';
 
 let changeSet: ChangeSet = makeEmptyChangeSet();
 let elementCounter = 0;
@@ -102,41 +104,69 @@ function getOrCreateElement(el: Element): ElementRecord {
   return record;
 }
 
-/** Record a style change. Merges with an existing change for the same property. */
+type Pseudo = '' | '::before' | '::after';
+
+/** Pseudo-element changes are recorded as "::before:background-color". */
+function splitPseudo(property: string): { pseudo: Pseudo; prop: string } {
+  const m = /^(::before|::after):(.+)$/.exec(property);
+  return m ? { pseudo: m[1] as Pseudo, prop: m[2] } : { pseudo: '', prop: property };
+}
+
+/**
+ * Record a style change. Call after the preview is applied. Merges with an
+ * existing change for the same property, keeping its original `before` value.
+ * A change that puts the element back to how it was is dropped.
+ */
 export function recordChange(
   el: Element,
   property: string,
   newValue: string,
   description: string,
 ): void {
-  const elRec = getOrCreateElement(el);
-  const computed = readComputed(el, property);
+  const { pseudo, prop } = splitPseudo(property);
+  const nowComputed = readComputed(el, prop, pseudo);
 
-  const existing = elRec.changes.find(c => c.property === property);
-  if (existing) {
+  const elId = el.getAttribute('data-redlyne-track');
+  const known = elId ? changeSet.elements.find(e => e.element_id === elId) : undefined;
+  const existing = known?.changes.find(c => c.property === property);
+
+  if (existing && known) {
+    if (isNoOp(existing.before, newValue, nowComputed)) {
+      revertChange(known.element_id, existing.change_id);
+      return;
+    }
     // Update after value only; keep original before value (CH-3)
-    existing.after = { value: newValue, computed: newValue, token: null };
+    existing.after = { value: newValue, computed: nowComputed, token: null };
     existing.description = description;
     existing.copied = false;
-    undoStack.push({ elementId: elRec.element_id, changeId: existing.change_id, property });
-  } else {
-    const authored = readAuthored(el, property);
-    const id = `ch_${++changeCounter}`;
-    const change: ChangeRecord = {
-      change_id: id,
-      kind: 'style',
-      property,
-      group: propertyGroup(property),
-      before: { authored, computed, token: null },
-      after: { value: newValue, computed: newValue, token: null },
-      breakpoint: { applies: 'all', active_media: [] },
-      dynamic_content: false,
-      copied: false,
-      description,
-    };
-    elRec.changes.push(change);
-    undoStack.push({ elementId: elRec.element_id, changeId: id, property });
+    undoStack.push({ elementId: known.element_id, changeId: existing.change_id, property });
+    return;
   }
+
+  // The page's own value: previews off, so we don't read back the new value.
+  const before = withoutPreviews(() => ({
+    authored: readAuthored(el, prop, pseudo),
+    computed: readComputed(el, prop, pseudo),
+    token: null,
+  }));
+  if (isNoOp(before, newValue, nowComputed)) return;
+
+  const elRec = getOrCreateElement(el);
+  const id = `ch_${++changeCounter}`;
+  const change: ChangeRecord = {
+    change_id: id,
+    kind: 'style',
+    property,
+    group: propertyGroup(prop),
+    before,
+    after: { value: newValue, computed: nowComputed, token: null },
+    breakpoint: { applies: 'all', active_media: [] },
+    dynamic_content: false,
+    copied: false,
+    description,
+  };
+  elRec.changes.push(change);
+  undoStack.push({ elementId: elRec.element_id, changeId: id, property });
 }
 
 /** Pop the last user action off the undo stack. */
