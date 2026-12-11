@@ -17,6 +17,22 @@ function getSheet(): CSSStyleSheet {
   return sheet;
 }
 
+/** True for Redlyne's own preview sheet (so readers can ignore it). */
+export function isPreviewSheet(s: CSSStyleSheet): boolean {
+  return s === sheet;
+}
+
+/** Run `fn` with every preview switched off, e.g. to read the page's original styles. */
+export function withoutPreviews<T>(fn: () => T): T {
+  if (!sheet || sheet.disabled) return fn();
+  sheet.disabled = true;
+  try {
+    return fn();
+  } finally {
+    sheet.disabled = false;
+  }
+}
+
 /** Assign a stable preview id to an element if it doesn't have one yet. */
 export function ensureId(el: Element): string {
   let id = el.getAttribute('data-redlyne-id');
