@@ -4,9 +4,10 @@
  */
 
 import { useRef } from 'react';
-import { applyPseudoPreview } from '@/engine/overlay';
+import { applyPseudoPreview, readPreview } from '@/engine/overlay';
 import { recordChange } from '@/engine/changeTracker';
 import { ColorField } from '../controls/ColorField';
+import { usePreviewHide } from '../controls/usePreviewHide';
 
 interface Props {
   el: Element;
@@ -24,12 +25,39 @@ function getPseudoBg(el: Element, pseudo: Pseudo): string | null {
     if (display === 'none') return null;
     const bg = style.getPropertyValue('background-color').trim();
     const bgImg = style.getPropertyValue('background-image').trim();
-    // Not a visible scrim: skip
-    if ((bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') && bgImg === 'none') return null;
+    // Not a visible scrim: skip — unless Redlyne is previewing it (edited or
+    // hidden), so the row doesn't vanish while the user is working on it.
+    const previewed = readPreview(el, 'background-color', pseudo) !== null;
+    if (!previewed && (bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') && bgImg === 'none') return null;
     return bg;
   } catch {
     return null;
   }
+}
+
+const HIDDEN_PSEUDO = { 'background-color': 'transparent' };
+
+function PseudoRow({ el, pseudo, value, original, onChange }: {
+  el: Element;
+  pseudo: Pseudo;
+  value: string;
+  original?: string;
+  onChange: (val: string) => void;
+}) {
+  const vis = usePreviewHide(el, HIDDEN_PSEUDO, pseudo);
+  return (
+    <div className="space-y-0.5">
+      <span className="text-[10px] text-panel-text-label block font-mono">{pseudo}</span>
+      <ColorField
+        label={`${pseudo} fill`}
+        value={vis.display('background-color', value)}
+        original={original}
+        hidden={vis.hidden}
+        onToggleHidden={vis.toggle}
+        onChange={val => { vis.reveal(); onChange(val); }}
+      />
+    </div>
+  );
 }
 
 export function PseudoFillSection({ el, onChangeApplied }: Props) {
@@ -56,28 +84,16 @@ export function PseudoFillSection({ el, onChangeApplied }: Props) {
   return (
     <div className="px-3 pb-2 space-y-1.5">
       <span className="text-[10px] text-panel-text-label block">Pseudo-elements</span>
-
-      {beforeBg !== null && (
-        <div className="space-y-0.5">
-          <span className="text-[10px] text-panel-text-label block font-mono">::before</span>
-          <ColorField
-            value={beforeBg}
-            original={getOrig('::before', 'background-color')}
-            onChange={val => setPseudo('::before', 'background-color', val)}
-          />
-        </div>
-      )}
-
-      {afterBg !== null && (
-        <div className="space-y-0.5">
-          <span className="text-[10px] text-panel-text-label block font-mono">::after</span>
-          <ColorField
-            value={afterBg}
-            original={getOrig('::after', 'background-color')}
-            onChange={val => setPseudo('::after', 'background-color', val)}
-          />
-        </div>
-      )}
+      {([['::before', beforeBg], ['::after', afterBg]] as const).map(([pseudo, bg]) => bg !== null && (
+        <PseudoRow
+          key={pseudo}
+          el={el}
+          pseudo={pseudo}
+          value={bg}
+          original={getOrig(pseudo, 'background-color')}
+          onChange={val => setPseudo(pseudo, 'background-color', val)}
+        />
+      ))}
     </div>
   );
 }

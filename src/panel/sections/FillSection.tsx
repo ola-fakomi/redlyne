@@ -1,6 +1,9 @@
 import React, { useState, useRef } from 'react';
 import { EyeLinearIcon, EyeOffLinearIcon, MinusLinearIcon } from '@solar-icons/react';
 import { FillPicker, FillMode } from '../controls/FillPicker';
+import { usePreviewHide } from '../controls/usePreviewHide';
+import { colorToHex, colorOpacity, isTransparent } from '@/lib/color';
+import { colorTokenFor } from '@/engine/pagePalette';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -11,33 +14,6 @@ interface Props {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-function colorToHex(color: string): string {
-  if (!color || color === 'transparent' || color === 'none') return '#000000';
-  const c = color.trim();
-  if (/^#[0-9a-f]{3,8}$/i.test(c)) {
-    if (c.length === 4) return `#${c[1]}${c[1]}${c[2]}${c[2]}${c[3]}${c[3]}`;
-    return c.slice(0, 7);
-  }
-  if (typeof document !== 'undefined') {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1);
-      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-      return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
-    }
-  }
-  return '#000000';
-}
-
-function extractOpacity(color: string): number {
-  // Only match rgba — rgb() has no alpha; matching it captures the blue channel as alpha
-  const m = color.match(/rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*([\d.]+)\s*\)/);
-  if (m) return Math.round(parseFloat(m[1]) * 100);
-  return 100;
-}
 
 function detectMode(bgImage: string): FillMode {
   if (!bgImage || bgImage === 'none') return 'solid';
@@ -173,60 +149,80 @@ function ImgSourceEditor({ el, get, getOrig, set }: Props) {
 
 // ── Fill swatch row ───────────────────────────────────────────────────────────
 
+const CHECKER = 'repeating-conic-gradient(#666 0% 25%, #444 0% 50%) 0 0 / 8px 8px';
+
 interface FillRowProps {
   mode: FillMode;
   bgColor: string;
   bgImage: string;
   isChanged: boolean;
+  hidden: boolean;
+  tokenName: string | null;
   onSwatchClick: () => void;
+  onToggleHidden: () => void;
+  onRemove: () => void;
 }
 
-function FillRow({ mode, bgColor, bgImage, isChanged, onSwatchClick }: FillRowProps) {
-  const [visible, setVisible] = useState(true);
+function FillRow({ mode, bgColor, bgImage, isChanged, hidden, tokenName, onSwatchClick, onToggleHidden, onRemove }: FillRowProps) {
+  const isNone = mode === 'solid' && isTransparent(bgColor);
 
   let swatchBg = 'transparent';
   let label = '';
 
   if (mode === 'solid') {
-    swatchBg = visible ? colorToHex(bgColor) : 'transparent';
-    label = colorToHex(bgColor).slice(1).toUpperCase();
+    swatchBg = isNone ? 'transparent' : bgColor;
+    label = isNone ? 'None' : (tokenName ?? colorToHex(bgColor).slice(1).toUpperCase());
   } else if (mode === 'gradient') {
-    swatchBg = visible ? bgImage : 'transparent';
+    swatchBg = bgImage;
     label = bgImage.includes('radial') ? 'Radial' : 'Linear';
   } else {
-    swatchBg = 'repeating-conic-gradient(#666 0% 25%, #444 0% 50%) 0 0 / 8px 8px';
+    swatchBg = CHECKER;
     label = 'Image';
   }
 
-  const opacity = mode === 'solid' ? extractOpacity(bgColor) : 100;
+  const opacity = mode === 'solid' ? colorOpacity(bgColor) : 100;
 
   return (
     <div className="flex items-center gap-1">
       <div className={cn(
         'flex items-center gap-1.5 flex-1 h-[22px] px-1.5 rounded-md border bg-panel-input-bg',
         isChanged ? 'border-panel-blue' : 'border-panel-border',
+        hidden && 'opacity-50',
       )}>
         <button
           onClick={onSwatchClick}
-          className="shrink-0 rounded-sm border border-black/20 outline-none focus:ring-1 focus:ring-panel-blue"
-          style={{ width: 14, height: 14, background: swatchBg }}
-        />
-        <span className="flex-1 text-[11px] text-panel-text-primary truncate">{label}</span>
-        <span className="w-6 text-right text-[11px] text-panel-text-secondary">{opacity}</span>
-        <span className="text-[10px] text-panel-text-label shrink-0">%</span>
+          aria-label="Edit fill"
+          className="relative shrink-0 rounded-sm border border-black/20 overflow-hidden outline-none focus:ring-1 focus:ring-panel-blue"
+          style={{ width: 14, height: 14, background: CHECKER }}
+        >
+          <span className="absolute inset-0" style={{ background: swatchBg }} />
+        </button>
+        <span className="flex-1 text-[11px] text-panel-text-primary truncate" title={tokenName ?? undefined}>{label}</span>
+        {!isNone && (
+          <>
+            <span className="w-6 text-right text-[11px] text-panel-text-secondary">{opacity}</span>
+            <span className="text-[10px] text-panel-text-label shrink-0">%</span>
+          </>
+        )}
       </div>
 
       <button
-        onClick={() => setVisible(v => !v)}
-        title={visible ? 'Hide fill' : 'Show fill'}
-        className="flex items-center justify-center w-6 h-[22px] rounded-md border border-panel-border bg-panel-input-bg text-panel-text-label hover:text-panel-text-primary hover:bg-panel-row-hover shrink-0"
+        onClick={onToggleHidden}
+        disabled={isNone && !hidden}
+        title={hidden ? 'Show fill' : 'Hide fill (preview only, not added to the prompt)'}
+        aria-label={hidden ? 'Show fill' : 'Hide fill'}
+        aria-pressed={hidden}
+        className="flex items-center justify-center w-6 h-[22px] rounded-md border border-panel-border bg-panel-input-bg text-panel-text-label hover:text-panel-text-primary hover:bg-panel-row-hover shrink-0 disabled:opacity-40"
       >
-        {visible ? <EyeLinearIcon size={12} /> : <EyeOffLinearIcon size={12} />}
+        {hidden ? <EyeOffLinearIcon size={12} /> : <EyeLinearIcon size={12} />}
       </button>
 
       <button
+        onClick={onRemove}
+        disabled={isNone}
         title="Remove fill"
-        className="flex items-center justify-center w-6 h-[22px] rounded-md border border-panel-border bg-panel-input-bg text-panel-text-label hover:text-red-400 hover:bg-panel-row-hover shrink-0"
+        aria-label="Remove fill"
+        className="flex items-center justify-center w-6 h-[22px] rounded-md border border-panel-border bg-panel-input-bg text-panel-text-label hover:text-red-400 hover:bg-panel-row-hover shrink-0 disabled:opacity-40"
       >
         <MinusLinearIcon size={10} />
       </button>
@@ -236,8 +232,11 @@ function FillRow({ mode, bgColor, bgImage, isChanged, onSwatchClick }: FillRowPr
 
 // ── Main section ──────────────────────────────────────────────────────────────
 
+const HIDDEN_FILL = { 'background-color': 'transparent', 'background-image': 'none' };
+
 export function FillSection({ el, get, getOrig, set }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const vis = usePreviewHide(el, HIDDEN_FILL);
 
   // <img> elements: use content: url(...) override instead of background-image
   if (el.tagName === 'IMG') {
@@ -248,30 +247,41 @@ export function FillSection({ el, get, getOrig, set }: Props) {
     );
   }
 
-  const bgColor = get('background-color');
-  const bgImage = get('background-image');
+  // While hidden, the computed style is our "transparent" override, so show
+  // the values from before hiding instead.
+  const bgColor = vis.display('background-color', get('background-color'));
+  const bgImage = vis.display('background-image', get('background-image'));
 
   const mode = detectMode(bgImage);
   const isChanged =
     (getOrig('background-color') !== undefined && bgColor !== getOrig('background-color')) ||
     (getOrig('background-image') !== undefined && bgImage !== getOrig('background-image'));
 
-  function handleSolidChange(hex: string, opacity: number) {
-    const val = opacity < 100
-      ? `${hex}${Math.round(opacity * 2.55).toString(16).padStart(2, '0')}`
-      : hex;
-    set('background-color', val, 'Change fill color');
-    set('background-image', 'none', 'Change fill color');
+  function handleSolidChange(_hex: string, _opacity: number, css: string) {
+    vis.reveal();
+    set('background-color', css, 'Change fill color');
+    // Only clear a gradient/image if there is one, so the prompt has no "none → none" rows.
+    if (bgImage !== 'none') set('background-image', 'none', 'Change fill color');
   }
 
   function handleGradientChange(css: string) {
+    vis.reveal();
     set('background-image', css, 'Change fill gradient');
-    set('background-color', 'transparent', 'Change fill gradient');
+    if (!isTransparent(bgColor)) set('background-color', 'transparent', 'Change fill gradient');
   }
 
-  function handleImageChange(bgImg: string, filter: string) {
-    set('background-image', bgImg, 'Change fill image');
+  function handleImageChange(bgImg: string, filter: string, filename?: string) {
+    vis.reveal();
+    // Keep base64 data out of the prompt: record the file name instead.
+    set('background-image', bgImg, 'Change fill image', filename ? `url("${filename}")` : undefined);
     if (filter) set('filter', filter, 'Change image adjustments');
+  }
+
+  function handleRemove() {
+    vis.reveal();
+    setPickerOpen(false);
+    set('background-color', 'transparent', 'Remove fill');
+    if (bgImage !== 'none') set('background-image', 'none', 'Remove fill');
   }
 
   return (
@@ -281,7 +291,11 @@ export function FillSection({ el, get, getOrig, set }: Props) {
         bgColor={bgColor}
         bgImage={bgImage}
         isChanged={isChanged}
+        hidden={vis.hidden}
+        tokenName={mode === 'solid' ? colorTokenFor(el, 'background-color') : null}
         onSwatchClick={() => setPickerOpen(o => !o)}
+        onToggleHidden={vis.toggle}
+        onRemove={handleRemove}
       />
 
       {pickerOpen && (
@@ -289,7 +303,7 @@ export function FillSection({ el, get, getOrig, set }: Props) {
           <FillPicker
             initialMode={mode}
             solidHex={colorToHex(bgColor)}
-            solidOpacity={extractOpacity(bgColor)}
+            solidOpacity={colorOpacity(bgColor)}
             gradientCss={mode === 'gradient' ? bgImage : undefined}
             onSolidChange={handleSolidChange}
             onGradientChange={handleGradientChange}

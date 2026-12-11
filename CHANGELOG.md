@@ -7,6 +7,35 @@ Redlyne uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Eyedropper** in every color picker — pick any pixel on screen; the color lands in the picker as a new hex code (opacity is kept). Needs Chrome/Edge on an https:// or localhost page; the button is disabled with an explanation elsewhere.
+- **Text color** control in the Typography section.
+- **Swatches** under every picker: recent colors, page tokens (CSS custom properties holding a color, including shadcn-style `222 47% 11%` channel values) and the colors most used on the page. Picking a token writes `var(--token)`, so the prompt tells Claude Code to use the token instead of a hardcoded hex.
+- **Token names** shown in the Fill, Stroke and text color rows when the value comes from a CSS variable.
+- **HEX / RGB / HSL** switch and a copy button in the picker. The value field accepts pasted colors in any format (`#fff`, `rgb(…)`, `hsl(…)`), including alpha.
+- **Keyboard and touch** support for the picker: arrow keys (Shift for steps of 10), Home/End, pointer events, and screen-reader labels.
+- **Shadow color** in Effects now opens the full color picker.
+
+### Fixed
+
+- The show/hide eye on Fill, Stroke, text color and pseudo-element fills now actually hides them on the page (preview only, not added to the prompt) and restores them when shown again or when another element is selected.
+- The Fill and Stroke remove (−) buttons did nothing; they now remove the fill / stroke.
+- Dragging to black, white or grey no longer snaps the hue to red.
+- Typing 0% opacity no longer turns into 100%.
+- 50% opacity was written as `7f` instead of `80` (float rounding).
+- Image fills recorded a truncated base64 string in the prompt; they now record the file name.
+- Gradients without a direction were read as 90° instead of the CSS default 180° (`to bottom`); `to right`-style keywords and multi-layer backgrounds are now read correctly.
+- New gradient stops take the color already at that point instead of grey.
+- Changing a solid fill no longer adds a no-op `background-image: none → none` row to the prompt.
+- Picking a stroke color on an element with no border now adds a 1px solid stroke so the change is visible.
+
+### Changed
+
+- Color parsing and math live in one tested module (`src/lib/color.ts`, `src/lib/gradient.ts`) instead of four slightly different copies.
+
 ## [0.0.3] — 2026-11-19
 
 ### Added

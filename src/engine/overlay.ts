@@ -106,6 +106,21 @@ export function removePseudoPreview(
   }
 }
 
+/** Current preview value for a property (optionally on a pseudo-element), or null. */
+export function readPreview(
+  el: Element,
+  property: string,
+  pseudo: '' | '::before' | '::after' = '',
+): string | null {
+  const id = el.getAttribute('data-redlyne-id');
+  if (!id || !sheet) return null;
+  const selector = `[data-redlyne-id="${id}"]${pseudo}`;
+  for (const rule of Array.from(sheet.cssRules) as CSSStyleRule[]) {
+    if (rule.selectorText === selector) return rule.style.getPropertyValue(property) || null;
+  }
+  return null;
+}
+
 /** Remove all preview rules and data-redlyne-id attributes from the page. */
 export function clearAllPreviews(): void {
   if (sheet) {

@@ -9,6 +9,8 @@ import {
   AltArrowDownLinearIcon, SquareDashedLinearIcon, LayersLinearIcon,
   Grid3x3LinearIcon, MaximizeLinearIcon,
 } from '@solar-icons/react';
+import { ColorPicker } from '../controls/ColorPicker';
+import { parseColorDom, toHex6, withOpacity } from '@/lib/color';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -96,6 +98,7 @@ export function EffectsSection({ set }: Props) {
   const [effects, setEffects] = useState<Effect[]>([]);
   const [addOpen, setAddOpen] = useState(false);
   const [typePickerId, setTypePickerId] = useState<string | null>(null);
+  const [colorPickerId, setColorPickerId] = useState<string | null>(null);
 
   function applyAll(next: Effect[]) {
     const { boxShadow, filter, backdropFilter } = serializeEffects(next);
@@ -279,22 +282,36 @@ export function EffectsSection({ set }: Props) {
               {/* Color */}
               <div className="flex items-center gap-2">
                 <span className="w-14 text-[10px] text-panel-text-label shrink-0">Color</span>
-                <div className="flex items-center gap-1 flex-1 h-[22px] px-1.5 rounded-md border border-panel-border bg-panel-input-bg">
-                  <div className="w-3.5 h-3.5 rounded-sm border border-black/20 shrink-0" style={{ backgroundColor: effect.color }} />
+                <div className="flex items-center gap-1 flex-1 min-w-0 h-[22px] px-1.5 rounded-md border border-panel-border bg-panel-input-bg">
+                  <button
+                    type="button"
+                    aria-label="Edit shadow color"
+                    aria-expanded={colorPickerId === effect.id}
+                    onClick={() => setColorPickerId(id => id === effect.id ? null : effect.id)}
+                    className="relative w-3.5 h-3.5 rounded-sm border border-black/20 shrink-0 overflow-hidden outline-none focus:ring-1 focus:ring-panel-blue"
+                    style={{ background: 'repeating-conic-gradient(#666 0% 25%, #444 0% 50%) 0 0 / 8px 8px' }}
+                  >
+                    <span className="absolute inset-0" style={{ background: withOpacity(effect.color, effect.opacity) }} />
+                  </button>
                   <input
                     type="text"
-                    key={`${effect.id}-color`}
+                    aria-label="Shadow color hex"
+                    spellCheck={false}
+                    key={`${effect.id}-color-${effect.color}`}
                     defaultValue={effect.color.replace('#', '').toUpperCase()}
                     onBlur={e => {
-                      const v = e.target.value.replace('#', '');
-                      if (/^[0-9A-Fa-f]{6}$/.test(v)) patchShadow(effect.id, { color: `#${v.toLowerCase()}` });
+                      const c = parseColorDom(e.target.value);
+                      if (c) patchShadow(effect.id, c.a < 1
+                        ? { color: toHex6(c), opacity: Math.round(c.a * 100) }
+                        : { color: toHex6(c) });
                     }}
                     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
                     className="flex-1 w-0 bg-transparent text-[11px] font-panel text-panel-text-primary uppercase focus:outline-none"
                   />
                   <input
                     type="text"
-                    key={`${effect.id}-opacity`}
+                    aria-label="Shadow opacity percent"
+                    key={`${effect.id}-opacity-${effect.opacity}`}
                     defaultValue={effect.opacity}
                     onBlur={e => { const v = parseFloat(e.target.value); if (!isNaN(v)) patchShadow(effect.id, { opacity: Math.min(100, Math.max(0, v)) }); }}
                     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
@@ -303,6 +320,15 @@ export function EffectsSection({ set }: Props) {
                   <span className="text-[10px] text-panel-text-label shrink-0">%</span>
                 </div>
               </div>
+              {colorPickerId === effect.id && (
+                <div className="p-2 rounded-lg border border-panel-border bg-panel-bg">
+                  <ColorPicker
+                    hex={effect.color}
+                    opacity={effect.opacity}
+                    onChange={(hex, opacity) => patchShadow(effect.id, { color: hex, opacity })}
+                  />
+                </div>
+              )}
               {/* Show behind transparent (drop shadow only) */}
               {effect.type === 'drop-shadow' && (
                 <div className="flex items-center gap-1.5 pt-0.5">

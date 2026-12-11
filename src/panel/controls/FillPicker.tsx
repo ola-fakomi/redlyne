@@ -3,26 +3,16 @@
  * Header: [Solid icon] [Gradient icon] [Image icon]  ·  [× close]
  */
 
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef } from 'react';
 import { ColorPicker } from './ColorPicker';
 import { cn } from '@/lib/utils';
+import {
+  type GStop, type Grad, uid, defaultGrad, stopCss, gradToCss, parseGrad, colorAt,
+} from '@/lib/gradient';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export type FillMode = 'solid' | 'gradient' | 'image';
-
-interface GStop {
-  id: string;
-  pos: number;     // 0–100
-  hex: string;     // '#rrggbb'
-  opacity: number; // 0–100
-}
-
-interface Grad {
-  type: 'linear' | 'radial';
-  angle: number;
-  stops: GStop[];
-}
 
 interface ImgState {
   url: string;
@@ -30,95 +20,6 @@ interface ImgState {
   exposure: number;   // -100 to 100
   contrast: number;
   saturation: number;
-}
-
-// ── Color utilities ───────────────────────────────────────────────────────────
-
-function uid() { return Math.random().toString(36).slice(2, 9); }
-
-function colorToHex(color: string): string {
-  if (!color || color === 'transparent' || color === 'none') return '#000000';
-  const c = color.trim();
-  if (/^#[0-9a-f]{3,8}$/i.test(c)) {
-    if (c.length === 4) return `#${c[1]}${c[1]}${c[2]}${c[2]}${c[3]}${c[3]}`;
-    return c.slice(0, 7);
-  }
-  const m = c.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
-  if (m) return '#' + [m[1], m[2], m[3]].map(x => parseInt(x).toString(16).padStart(2, '0')).join('');
-  if (typeof document !== 'undefined') {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1);
-      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-      return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
-    }
-  }
-  return '#000000';
-}
-
-function alphaFromColor(color: string): number {
-  const m = color.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/);
-  return m ? Math.round(parseFloat(m[1]) * 100) : 100;
-}
-
-function stopCss(s: GStop): string {
-  if (s.opacity >= 100) return s.hex;
-  const a = Math.round(s.opacity * 2.55).toString(16).padStart(2, '0');
-  return `${s.hex}${a}`;
-}
-
-function gradToCss(g: Grad): string {
-  const sorted = [...g.stops].sort((a, b) => a.pos - b.pos);
-  const stops = sorted.map(s => `${stopCss(s)} ${s.pos}%`).join(', ');
-  return g.type === 'linear'
-    ? `linear-gradient(${g.angle}deg, ${stops})`
-    : `radial-gradient(circle, ${stops})`;
-}
-
-function parseGrad(css: string): Grad {
-  const type: 'linear' | 'radial' = css.includes('radial') ? 'radial' : 'linear';
-  const angleMatch = css.match(/linear-gradient\((\d+)deg/);
-  const angle = angleMatch ? parseInt(angleMatch[1]) : 90;
-
-  const inner = css.match(/(?:linear|radial)-gradient\((.+)\)$/s);
-  if (!inner) return defaultGrad();
-
-  const parts: string[] = [];
-  let depth = 0, cur = '';
-  for (const ch of inner[1]) {
-    if (ch === '(') { depth++; cur += ch; }
-    else if (ch === ')') { depth--; cur += ch; }
-    else if (ch === ',' && depth === 0) { parts.push(cur.trim()); cur = ''; }
-    else cur += ch;
-  }
-  if (cur.trim()) parts.push(cur.trim());
-
-  const colorParts = parts.filter(p =>
-    p.startsWith('rgb') || p.startsWith('#') || p.startsWith('hsl') ||
-    /^(red|blue|green|white|black|transparent)/.test(p)
-  );
-
-  if (colorParts.length < 2) return defaultGrad();
-
-  const stops: GStop[] = colorParts.map((p, i) => {
-    const tokens = p.trim().split(/\s+/);
-    const last = tokens[tokens.length - 1];
-    const hasPos = /^[\d.]+(%|px|em|rem)$/.test(last);
-    const pos = hasPos ? parseFloat(last) : Math.round((i / (colorParts.length - 1)) * 100);
-    const colorStr = hasPos ? tokens.slice(0, -1).join(' ') : tokens.join(' ');
-    return { id: uid(), pos: Math.round(pos), hex: colorToHex(colorStr), opacity: alphaFromColor(colorStr) };
-  });
-
-  return { type, angle, stops };
-}
-
-function defaultGrad(): Grad {
-  return { type: 'linear', angle: 90, stops: [
-    { id: uid(), pos: 0, hex: '#000000', opacity: 100 },
-    { id: uid(), pos: 100, hex: '#ffffff', opacity: 100 },
-  ]};
 }
 
 function imgToFilter(s: ImgState): string {
@@ -177,7 +78,7 @@ function GradientBar({ grad, selectedId, onSelect, onChange }: {
     if ((e.target as HTMLElement).dataset.stopId) return;
     const r = barRef.current!.getBoundingClientRect();
     const pos = Math.round(Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100)));
-    const s: GStop = { id: uid(), pos, hex: '#808080', opacity: 100 };
+    const s: GStop = { id: uid(), pos, ...colorAt(grad.stops, pos) };
     onChange([...grad.stops, s]);
     onSelect(s.id);
   }
@@ -250,9 +151,11 @@ export interface FillPickerProps {
   solidHex?: string;         // '#rrggbb'
   solidOpacity?: number;     // 0–100
   gradientCss?: string;      // existing CSS gradient string
-  onSolidChange: (hex: string, opacity: number) => void;
+  /** css is the exact value to write ('#rrggbb[aa]' or 'var(--token)'). */
+  onSolidChange: (hex: string, opacity: number, css: string) => void;
   onGradientChange: (css: string) => void;
-  onImageChange: (bgImage: string, filter: string) => void;
+  /** filename (when uploaded) is what the prompt shows instead of base64 data. */
+  onImageChange: (bgImage: string, filter: string, filename?: string) => void;
   onClose: () => void;
 }
 
@@ -275,9 +178,7 @@ export function FillPicker({
   const [grad, setGrad] = useState<Grad>(() =>
     gradientCss ? parseGrad(gradientCss) : defaultGrad()
   );
-  const [selStopId, setSelStopId] = useState<string | null>(() =>
-    gradientCss ? parseGrad(gradientCss).stops[0]?.id ?? null : defaultGrad().stops[0].id
-  );
+  const [selStopId, setSelStopId] = useState<string | null>(() => grad.stops[0]?.id ?? null);
 
   const selStop = grad.stops.find(s => s.id === selStopId) ?? grad.stops[0] ?? null;
 
@@ -300,7 +201,7 @@ export function FillPicker({
     if (selStopId === id) setSelStopId(next[0]?.id ?? null);
   }
 
-  function onStopColorChange(hex: string, opacity: number) {
+  function onStopColorChange(hex: string, opacity: number, _css?: string) {
     if (!selStopId) return;
     updateStops(grad.stops.map(s => s.id === selStopId ? { ...s, hex, opacity } : s));
   }
@@ -309,19 +210,21 @@ export function FillPicker({
   const [img, setImg] = useState<ImgState>({
     url: '', scaling: 'fill', exposure: 0, contrast: 0, saturation: 0,
   });
+  const [imgName, setImgName] = useState<string | undefined>(undefined);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  function updateImg(next: Partial<ImgState>) {
+  function updateImg(next: Partial<ImgState>, name = imgName) {
     const s = { ...img, ...next };
     setImg(s);
-    if (s.url) onImageChange(`url("${s.url}")`, imgToFilter(s));
+    if (s.url) onImageChange(`url("${s.url}")`, imgToFilter(s), name);
   }
 
   function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = ev => updateImg({ url: ev.target?.result as string });
+    setImgName(file.name);
+    reader.onload = ev => updateImg({ url: ev.target?.result as string }, file.name);
     reader.readAsDataURL(file);
   }
 
@@ -447,7 +350,7 @@ export function FillPicker({
               <span className="text-[10px] text-panel-text-label">Stops</span>
               <button
                 onClick={() => {
-                  const s: GStop = { id: uid(), pos: 50, hex: '#808080', opacity: 100 };
+                  const s: GStop = { id: uid(), pos: 50, ...colorAt(grad.stops, 50) };
                   updateStops([...grad.stops, s]);
                   setSelStopId(s.id);
                 }}

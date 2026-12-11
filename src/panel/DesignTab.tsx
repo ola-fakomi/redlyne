@@ -541,7 +541,7 @@ export function DesignTab({ el, onChangeRecorded }: Props) {
 
       {/* ── Stroke ─────────────────────────── */}
       <SectionHeader title="Stroke" onAdd={() => {}} />
-      <StrokeSection get={get} getOrig={getOrig} set={set} />
+      <StrokeSection {...sectionProps} />
 
       {/* ── Effects ────────────────────────── */}
       <EffectsSection get={get} set={set} />

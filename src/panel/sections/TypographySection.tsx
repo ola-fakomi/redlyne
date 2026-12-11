@@ -1,6 +1,9 @@
 import React from 'react';
 import { AlignLeftLinearIcon, AlignHorizontalCenterLinearIcon, AlignRightLinearIcon, AlignHorizontalSpacingLinearIcon } from '@solar-icons/react';
 import { NumericField } from '../controls/NumericField';
+import { ColorField } from '../controls/ColorField';
+import { usePreviewHide } from '../controls/usePreviewHide';
+import { colorTokenFor } from '@/engine/pagePalette';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -20,6 +23,8 @@ const TEXT_ALIGNS = [
   { value: 'justify', icon: <AlignHorizontalSpacingLinearIcon size={12} /> },
 ];
 
+const HIDDEN_TEXT = { color: 'transparent' };
+
 const selectCls = 'flex-1 h-[22px] rounded-md border border-panel-border bg-panel-input-bg text-[11px] font-panel text-panel-text-primary px-1.5 focus:outline-none focus:ring-1 focus:ring-panel-blue';
 
 export function TypographySection({ el, get, getOrig, set, onTextChange }: Props) {
@@ -29,6 +34,8 @@ export function TypographySection({ el, get, getOrig, set, onTextChange }: Props
   const lineH     = get('line-height');
   const letSp     = get('letter-spacing');
   const textAlign = get('text-align');
+  const textVis   = usePreviewHide(el, HIDDEN_TEXT);
+  const textColor = textVis.display('color', get('color'));
 
   const textContent = Array.from(el.childNodes)
     .filter(n => n.nodeType === Node.TEXT_NODE)
@@ -96,6 +103,20 @@ export function TypographySection({ el, get, getOrig, set, onTextChange }: Props
             onChange={v => set('letter-spacing', v, 'Change letter spacing')}
           />
         </div>
+      </div>
+
+      {/* Text color */}
+      <div className="space-y-0.5">
+        <span className="text-[10px] text-panel-text-label block">Color</span>
+        <ColorField
+          label="Text color"
+          value={textColor}
+          original={getOrig('color')}
+          tokenName={colorTokenFor(el, 'color')}
+          hidden={textVis.hidden}
+          onToggleHidden={textVis.toggle}
+          onChange={v => { textVis.reveal(); set('color', v, 'Change text color'); }}
+        />
       </div>
 
       {/* Text alignment buttons */}

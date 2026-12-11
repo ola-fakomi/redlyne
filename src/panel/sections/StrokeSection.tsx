@@ -2,9 +2,21 @@ import { useRef, useState, useEffect } from 'react';
 import { EyeLinearIcon, EyeOffLinearIcon, MinusLinearIcon } from '@solar-icons/react';
 import { FillPicker } from '../controls/FillPicker';
 import { NumericField } from '../controls/NumericField';
+import { usePreviewHide } from '../controls/usePreviewHide';
+import { colorToHex, colorOpacity, isTransparent } from '@/lib/color';
+import { colorTokenFor } from '@/engine/pagePalette';
 import { cn } from '@/lib/utils';
 
+const CHECKER = 'repeating-conic-gradient(#666 0% 25%, #444 0% 50%) 0 0 / 8px 8px';
+
+const HIDDEN_STROKE = {
+  'border-top-color': 'transparent', 'border-right-color': 'transparent',
+  'border-bottom-color': 'transparent', 'border-left-color': 'transparent',
+  'border-image': 'none',
+};
+
 interface Props {
+  el: Element;
   get: (prop: string) => string;
   getOrig: (prop: string) => string | undefined;
   set: (prop: string, val: string, desc: string) => void;
@@ -13,31 +25,6 @@ interface Props {
 type SideMode = 'all' | 'top' | 'right' | 'bottom' | 'left' | 'custom';
 
 const STYLES = ['none', 'solid', 'dashed', 'dotted'];
-
-function colorToHex(color: string): string {
-  if (!color || color === 'transparent' || color === 'none') return '#000000';
-  const c = color.trim();
-  if (/^#[0-9a-f]{3,8}$/i.test(c)) {
-    if (c.length === 4) return `#${c[1]}${c[1]}${c[2]}${c[2]}${c[3]}${c[3]}`;
-    return c.slice(0, 7);
-  }
-  if (typeof document !== 'undefined') {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1);
-      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-      return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
-    }
-  }
-  return '#000000';
-}
-
-function extractOpacity(color: string): number {
-  const m = color.match(/rgba\([^)]+,\s*([\d.]+)\s*\)/);
-  return m ? Math.round(parseFloat(m[1]) * 100) : 100;
-}
 
 function isGradient(val: string) {
   return val && val !== 'none' &&
@@ -71,9 +58,9 @@ const SIDE_OPTIONS: { value: SideMode; label: string }[] = [
   { value: 'custom', label: 'Custom' },
 ];
 
-export function StrokeSection({ get, getOrig, set }: Props) {
+export function StrokeSection({ el, get, getOrig, set }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [visible, setVisible]       = useState(true);
+  const vis = usePreviewHide(el, HIDDEN_STROKE);
   const [sideMode, setSideMode]     = useState<SideMode>('all');
   const [sideMenuOpen, setSideMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -94,8 +81,9 @@ export function StrokeSection({ get, getOrig, set }: Props) {
     return () => document.removeEventListener('mousedown', onDown);
   }, [sideMenuOpen]);
 
-  const color     = get('border-top-color');  // longhands always work in getComputedStyle
-  const borderImg = get('border-image');
+  // longhands always work in getComputedStyle; while hidden, show the pre-hide values
+  const color     = vis.display('border-top-color', get('border-top-color'));
+  const borderImg = vis.display('border-image', get('border-image'));
 
   // Chrome does not return shorthand computed values — always use longhands
   const widthTop    = get('border-top-width');
@@ -109,18 +97,22 @@ export function StrokeSection({ get, getOrig, set }: Props) {
     (getOrig('border-top-color') !== undefined && color !== getOrig('border-top-color')) ||
     (getOrig('border-image')     !== undefined && borderImg !== getOrig('border-image'));
 
-  const swatchBg = hasGradient
-    ? borderImg.replace(/\s+\d+$/, '')
-    : (visible ? colorToHex(color) : 'transparent');
-  const label = hasGradient
-    ? (borderImg.includes('radial') ? 'Radial' : 'Linear')
-    : colorToHex(color).slice(1).toUpperCase();
-  const opacity = hasGradient ? 100 : extractOpacity(color);
+  const noWidth = [widthTop, widthRight, widthBottom, widthLeft].every(w => parseFloat(w) === 0);
+  const isNone  = !hasGradient && (isTransparent(color) || noWidth);
+  const tokenName = hasGradient ? null : colorTokenFor(el, 'border-top-color');
 
-  function handleSolidChange(hex: string, op: number) {
-    const val = op < 100
-      ? `${hex}${Math.round(op * 2.55).toString(16).padStart(2, '00')}`
-      : hex;
+  const swatchBg = hasGradient ? borderImg.replace(/\s+\d+$/, '') : color;
+  const label = isNone
+    ? 'None'
+    : hasGradient
+      ? (borderImg.includes('radial') ? 'Radial' : 'Linear')
+      : (tokenName ?? colorToHex(color).slice(1).toUpperCase());
+  const opacity = hasGradient ? 100 : colorOpacity(color);
+
+  function handleSolidChange(_hex: string, _op: number, val: string) {
+    vis.reveal();
+    if (noWidth) setAllWidths('1px');
+    if (styleTop === 'none') setAllStyles('solid');
     set('border-top-color',    val,  'Change stroke color');
     set('border-right-color',  val,  'Change stroke color');
     set('border-bottom-color', val,  'Change stroke color');
@@ -129,11 +121,18 @@ export function StrokeSection({ get, getOrig, set }: Props) {
   }
 
   function handleGradientChange(css: string) {
+    vis.reveal();
     set('border-image', `${css} 1`, 'Change stroke gradient');
     set('border-top-color',    'transparent', 'Change stroke gradient');
     set('border-right-color',  'transparent', 'Change stroke gradient');
     set('border-bottom-color', 'transparent', 'Change stroke gradient');
     set('border-left-color',   'transparent', 'Change stroke gradient');
+  }
+
+  function handleRemove() {
+    vis.reveal();
+    setPickerOpen(false);
+    setAllWidths('0px');
   }
 
   function setAllWidths(v: string) {
@@ -186,26 +185,42 @@ export function StrokeSection({ get, getOrig, set }: Props) {
         <div className={cn(
           'flex items-center gap-1.5 flex-1 h-[22px] px-1.5 rounded-md border bg-panel-input-bg',
           isChanged ? 'border-panel-blue' : 'border-panel-border',
+          vis.hidden && 'opacity-50',
         )}>
           <button
             onClick={() => setPickerOpen(o => !o)}
-            className="shrink-0 rounded-sm border border-black/20 outline-none focus:ring-1 focus:ring-panel-blue"
-            style={{ width: 14, height: 14, background: swatchBg }}
-          />
-          <span className="flex-1 text-[11px] text-panel-text-primary truncate">{label}</span>
-          <span className="w-6 text-right text-[11px] text-panel-text-secondary">{opacity}</span>
-          <span className="text-[10px] text-panel-text-label shrink-0">%</span>
+            aria-label="Edit stroke color"
+            className="relative shrink-0 rounded-sm border border-black/20 overflow-hidden outline-none focus:ring-1 focus:ring-panel-blue"
+            style={{ width: 14, height: 14, background: CHECKER }}
+          >
+            <span className="absolute inset-0" style={{ background: isNone ? 'transparent' : swatchBg }} />
+          </button>
+          <span className="flex-1 text-[11px] text-panel-text-primary truncate" title={tokenName ?? undefined}>{label}</span>
+          {!isNone && (
+            <>
+              <span className="w-6 text-right text-[11px] text-panel-text-secondary">{opacity}</span>
+              <span className="text-[10px] text-panel-text-label shrink-0">%</span>
+            </>
+          )}
         </div>
 
         <button
-          onClick={() => setVisible(v => !v)}
-          className="flex items-center justify-center w-6 h-[22px] rounded-md border border-panel-border bg-panel-input-bg text-panel-text-label hover:text-panel-text-primary hover:bg-panel-row-hover shrink-0"
+          onClick={vis.toggle}
+          disabled={isNone && !vis.hidden}
+          title={vis.hidden ? 'Show stroke' : 'Hide stroke (preview only, not added to the prompt)'}
+          aria-label={vis.hidden ? 'Show stroke' : 'Hide stroke'}
+          aria-pressed={vis.hidden}
+          className="flex items-center justify-center w-6 h-[22px] rounded-md border border-panel-border bg-panel-input-bg text-panel-text-label hover:text-panel-text-primary hover:bg-panel-row-hover shrink-0 disabled:opacity-40"
         >
-          {visible ? <EyeLinearIcon size={12} /> : <EyeOffLinearIcon size={12} />}
+          {vis.hidden ? <EyeOffLinearIcon size={12} /> : <EyeLinearIcon size={12} />}
         </button>
 
         <button
-          className="flex items-center justify-center w-6 h-[22px] rounded-md border border-panel-border bg-panel-input-bg text-panel-text-label hover:text-red-400 hover:bg-panel-row-hover shrink-0"
+          onClick={handleRemove}
+          disabled={isNone}
+          title="Remove stroke"
+          aria-label="Remove stroke"
+          className="flex items-center justify-center w-6 h-[22px] rounded-md border border-panel-border bg-panel-input-bg text-panel-text-label hover:text-red-400 hover:bg-panel-row-hover shrink-0 disabled:opacity-40"
         >
           <MinusLinearIcon size={10} />
         </button>
@@ -218,7 +233,7 @@ export function StrokeSection({ get, getOrig, set }: Props) {
             modes={['solid', 'gradient']}
             initialMode={hasGradient ? 'gradient' : 'solid'}
             solidHex={colorToHex(color)}
-            solidOpacity={extractOpacity(color)}
+            solidOpacity={colorOpacity(color)}
             gradientCss={hasGradient ? borderImg.replace(/\s+\d+$/, '') : undefined}
             onSolidChange={handleSolidChange}
             onGradientChange={handleGradientChange}

@@ -139,6 +139,14 @@ export function recordChange(
   }
 }
 
+/** The value last recorded for a property on this element, if any. */
+export function getTrackedValue(el: Element, property: string): string | undefined {
+  const elId = el.getAttribute('data-redlyne-track');
+  if (!elId) return undefined;
+  const elRec = changeSet.elements.find(e => e.element_id === elId);
+  return elRec?.changes.find(c => c.property === property)?.after.value;
+}
+
 /** Pop the last user action off the undo stack. */
 export function popUndo(): { elementId: string; changeId: string; property: string } | null {
   return undoStack.pop() ?? null;
