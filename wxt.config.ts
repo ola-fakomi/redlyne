@@ -27,7 +27,7 @@ export default defineConfig({
     name: TEST ? `Redlyne TEST · ${branch}`.slice(0, 75) : 'Redlyne',
     ...(TEST && { version_name: `test ${testLabel}` }),
     description: 'Edit any web page with Figma-style controls, then copy every change as one prompt for Claude Code or Codex.',
-    version: '0.0.3',
+    version: '0.0.4',
     // Note: the `key` field is intentionally omitted here — CWS rejects uploads containing it.
     // For local developer installs with a stable ID, add the key back manually or use a separate config.
     permissions: ['clipboardWrite'],

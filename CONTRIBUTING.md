@@ -95,3 +95,11 @@ Use short, plain-English imperative sentences: `Fix padding section crash`, `Add
 ## License
 
 By contributing, you agree that your contributions will be licensed under the AGPL-3.0-or-later license.
+
+## Releasing
+
+1. Move the `## [Unreleased]` entries in `CHANGELOG.md` under a new `## [x.y.z] — YYYY-MM-DD` heading.
+2. Set the same version in `package.json` and `wxt.config.ts`.
+3. Commit, then tag and push: `git tag vx.y.z && git push origin main vx.y.z`.
+
+The Release workflow runs the tests, builds the zip and publishes a GitHub release whose notes are that `CHANGELOG.md` section (`scripts/release-notes.sh`). It fails if the section is missing.

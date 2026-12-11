@@ -37,8 +37,13 @@ jobs:
           cd output/chrome-mv3
           zip -r ../../redlyne-${{ github.ref_name }}.zip .
 
+      - name: Release notes from CHANGELOG.md
+        run: scripts/release-notes.sh "${{ github.ref_name }}" > release-notes.md
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
+          name: Redlyne ${{ github.ref_name }}
+          body_path: release-notes.md
           files: redlyne-${{ github.ref_name }}.zip
           generate_release_notes: true

@@ -9,6 +9,10 @@ Redlyne uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.0.4] — 2026-12-11
+
+Color picker and eyedropper, step-by-step undo, and a copied prompt whose From values name the Tailwind class and use hex colors.
+
 ### Added
 
 - **Eyedropper** in every color picker — pick any pixel on screen; the color lands in the picker as a new hex code (opacity is kept). Needs Chrome/Edge on an https:// or localhost page; the button is disabled with an explanation elsewhere.
@@ -40,9 +44,11 @@ Redlyne uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The prompt's From values were often wrong**: they came from the first CSS rule that matched (on Tailwind sites, the reset) and could record the new value as the old one. They now come from the rule that actually applies (inline style, !important, @layer, specificity, source order, active @media), read with previews switched off.
 - Changes that leave an element as it was (e.g. `0px → 0px`, or setting a color back) are dropped from the prompt.
 - Pseudo-element (`::before`/`::after`) changes now get real From values, and reverting them from the Changes tab removes their preview.
+- Removed the unused `storage` and `activeTab` permissions, which the Chrome Web Store flagged as requested but unused. Redlyne now asks only for `clipboardWrite` and site access (so the panel can open on any page).
 
 ### Changed
 
+- Privacy policy published at `docs/privacy.html` (GitHub Pages) for the Chrome Web Store listing.
 - Color parsing and math live in one tested module (`src/lib/color.ts`, `src/lib/gradient.ts`) instead of four slightly different copies.
 
 ## [0.0.3] — 2026-11-19
