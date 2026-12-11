@@ -503,6 +503,14 @@ export function Panel({ shadowHost, onClose }: Props) {
           {/* Left: logo + settings */}
           <div className="flex items-center gap-1.5">
             <RedlineLogo isDark={isDark} />
+            {__REDLYNE_TEST_LABEL__ && (
+              <span
+                title={`Test build: ${__REDLYNE_TEST_LABEL__}`}
+                className="h-[18px] px-1.5 rounded-md bg-[#FDE047] text-black text-[10px] font-bold leading-[18px] tracking-[0.04em] select-none"
+              >
+                TEST
+              </span>
+            )}
             <IconBtn
               onClick={() => setSettingsOpen(o => !o)}
               title="Settings"

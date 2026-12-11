@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "wxt",
     "build": "wxt build",
+    "build:test": "REDLYNE_TEST=1 wxt build",
     "test": "vitest run",
     "demo": "cd fixtures/react-vite-tailwind && pnpm install && pnpm dev"
   },
