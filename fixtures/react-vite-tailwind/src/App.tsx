@@ -3,6 +3,7 @@
  * All states laid out statically — pointer-events disabled so nothing changes on interaction.
  */
 import React, { useState } from 'react';
+import { TestLab } from './components/TestLab';
 import {
   MoonLinearIcon, SunLinearIcon, AddCircleLinearIcon, CloseLinearIcon,
   AddLinearIcon, Grid2x2LinearIcon, MinusLinearIcon, EyeLinearIcon,
@@ -826,14 +827,23 @@ function LayersPanel() {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<'ui' | 'demo'>('ui');
+  const [tab, setTabState] = useState<'ui' | 'demo' | 'lab'>(() => {
+    const t = new URLSearchParams(location.search).get('tab');
+    return t === 'demo' || t === 'lab' ? t : 'ui';
+  });
+  const setTab = (t: 'ui' | 'demo' | 'lab') => {
+    setTabState(t);
+    const url = new URL(location.href);
+    url.searchParams.set('tab', t);
+    history.replaceState(null, '', url);
+  };
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
 
       {/* Tab bar */}
       <div style={{ display: 'flex', gap: 2, padding: '12px 24px', background: '#1a1a1a', borderBottom: '1px solid #333' }}>
-        {(['ui', 'demo'] as const).map(t => (
+        {(['ui', 'demo', 'lab'] as const).map(t => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -855,6 +865,9 @@ export default function App() {
           </button>
         ))}
       </div>
+
+      {/* Lab tab: one specimen per feature, used by the automated checks */}
+      {tab === 'lab' && <TestLab />}
 
       {/* Demo tab */}
       {tab === 'demo' && (

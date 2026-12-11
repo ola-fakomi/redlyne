@@ -1,7 +1,8 @@
 import React from 'react';
 import { type ChangeSet } from '@/schema';
-import { revertChange, revertElement, revertAll } from '@/engine/changeTracker';
-import { removePreview, clearAllPreviews } from '@/engine/overlay';
+import { revertChange, revertElement, revertAll, setPreviewFor } from '@/engine/changeTracker';
+import { clearAllPreviews } from '@/engine/overlay';
+import { fromValue, toValue } from '@/prompt/format';
 import { Button } from '@/components/ui/button';
 
 interface Props {
@@ -17,7 +18,7 @@ export function ChangesTab({ changeSet, onReverted }: Props) {
     const elRec = changeSet.elements.find(e => e.element_id === elId);
     if (elRec) {
       const el = document.querySelector(`[data-redlyne-track="${elId}"]`);
-      if (el) removePreview(el, property);
+      if (el) setPreviewFor(el, property, null);
     }
     revertChange(elId, changeId);
     onReverted();
@@ -28,7 +29,7 @@ export function ChangesTab({ changeSet, onReverted }: Props) {
     if (el) {
       // Remove all previews for this element
       const elRec = changeSet.elements.find(e => e.element_id === elId);
-      elRec?.changes.forEach(c => removePreview(el, c.property));
+      elRec?.changes.forEach(c => setPreviewFor(el, c.property, null));
     }
     revertElement(elId);
     onReverted();
@@ -93,12 +94,12 @@ export function ChangesTab({ changeSet, onReverted }: Props) {
                 <span className="text-panel-xs text-panel-text-label shrink-0 w-[80px] truncate" title={change.property}>
                   {change.property}
                 </span>
-                <span className="text-panel-xs text-panel-text-secondary shrink-0 max-w-[50px] truncate" title={change.before.computed}>
-                  {change.before.authored ?? change.before.computed}
+                <span className="text-panel-xs text-panel-text-secondary shrink-0 max-w-[50px] truncate" title={fromValue(change)}>
+                  {fromValue(change)}
                 </span>
                 <span className="text-panel-text-label text-[9px] shrink-0">→</span>
-                <span className="text-panel-xs font-medium text-panel-text-primary flex-1 truncate" title={change.after.value}>
-                  {change.after.value}
+                <span className="text-panel-xs font-medium text-panel-text-primary flex-1 truncate" title={toValue(change)}>
+                  {toValue(change)}
                 </span>
                 <button
                   onClick={() => handleRevertChange(elRec.element_id, change.change_id, change.property)}

@@ -4,6 +4,8 @@ import {
   specificity,
   shorthandsFor,
   wins,
+  classFromSelector,
+  unescapeIdent,
   type Declaration,
 } from '@/engine/cascade';
 import { isNoOp } from '@/engine/noOp';
@@ -39,6 +41,7 @@ describe('specificity', () => {
     expect(specificity('.hover\\:bg-red-500:hover')).toEqual([0, 2, 0]);
     expect(specificity('.p-\\[12px\\]')).toEqual([0, 1, 0]);
     expect(specificity('.md\\:w-1\\/2')).toEqual([0, 1, 0]);
+    expect(specificity('.grid-cols-\\[1fr\\2c 2fr\\]')).toEqual([0, 1, 0]);
   });
 });
 
@@ -55,7 +58,7 @@ describe('shorthandsFor', () => {
 
 describe('wins', () => {
   const d = (over: Partial<Declaration>): Declaration => ({
-    value: 'x', important: false, inline: false, layer: Infinity, specificity: [0, 0, 0], order: 0, ...over,
+    value: 'x', important: false, inline: false, layer: Infinity, specificity: [0, 0, 0], order: 0, selector: '', ...over,
   });
 
   it('class beats type selector regardless of order (Tailwind preflight vs utility)', () => {
@@ -97,7 +100,38 @@ describe('isNoOp', () => {
     expect(isNoOp(before('var(--white)', 'rgb(255, 255, 255)'), '#fff', 'rgb(255, 255, 255)')).toBe(false);
     expect(isNoOp(before(null, 'rgb(255, 255, 255)'), 'var(--white)', 'rgb(255, 255, 255)')).toBe(false);
   });
+  it('treats Tailwind v3 color plumbing as a literal, not a token', () => {
+    expect(isNoOp(before('rgb(239 68 68 / var(--tw-bg-opacity, 1))', 'rgb(239, 68, 68)'), '#ef4444', 'rgb(239, 68, 68)')).toBe(true);
+  });
   it('drops re-applying the same token', () => {
     expect(isNoOp(before('var(--brand)', 'rgb(1, 2, 3)'), 'var(--brand)', 'rgb(1, 2, 3)')).toBe(true);
+  });
+});
+
+describe('classFromSelector', () => {
+  const classes = ['flex', 'bg-red-500', 'hover:bg-red-600', 'md:p-4', '2xl:mt-2', 'w-1/2', 'p-0.5', 'grid-cols-[1fr,2fr]'];
+  it('finds the element class a rule comes from', () => {
+    expect(classFromSelector('.bg-red-500', classes)).toBe('bg-red-500');
+    expect(classFromSelector('.md\\:p-4', classes)).toBe('md:p-4');
+    expect(classFromSelector('.\\32xl\\:mt-2', classes)).toBe('2xl:mt-2');
+    expect(classFromSelector('.w-1\\/2', classes)).toBe('w-1/2');
+    expect(classFromSelector('.p-0\\.5', classes)).toBe('p-0.5');
+    expect(classFromSelector('.grid-cols-\\[1fr\\2c 2fr\\]', classes)).toBe('grid-cols-[1fr,2fr]');
+    expect(classFromSelector('.hover\\:bg-red-600:hover', classes)).toBe('hover:bg-red-600');
+    expect(classFromSelector('.dark .dark\\:bg-red-500', ['dark:bg-red-500'])).toBe('dark:bg-red-500');
+  });
+  it('gives null when the class is not the element’s own or is ambiguous', () => {
+    expect(classFromSelector('.card > p', ['text-sm'])).toBeNull();
+    expect(classFromSelector('button', classes)).toBeNull();
+    expect(classFromSelector('.flex.bg-red-500', classes)).toBeNull();
+    expect(classFromSelector('', classes)).toBeNull();
+  });
+});
+
+describe('unescapeIdent', () => {
+  it('undoes CSS escapes', () => {
+    expect(unescapeIdent('hover\\:bg-red-500')).toBe('hover:bg-red-500');
+    expect(unescapeIdent('\\32xl')).toBe('2xl');
+    expect(unescapeIdent('\\31 0')).toBe('10');
   });
 });

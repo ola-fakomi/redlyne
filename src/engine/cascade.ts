@@ -63,7 +63,7 @@ export function specificity(sel: string): Specificity {
   let i = 0;
   // Identifier: ASCII name chars, any non-ASCII char, or an escape. Kept ASCII-only:
   // Chrome refuses to load a content script containing U+FFFF.
-  const ident = /^-?(?:[_a-zA-Z]|[^\0-\x7f]|\\.)(?:[-\w]|[^\0-\x7f]|\\.)*/;
+  const ident = /^-?(?:[_a-zA-Z]|[^\0-\x7f]|\\[0-9a-fA-F]{1,6}\s?|\\.)(?:[-\w]|[^\0-\x7f]|\\[0-9a-fA-F]{1,6}\s?|\\.)*/;
   while (i < sel.length) {
     const ch = sel[i];
     if (ch === '#') {
@@ -147,6 +147,8 @@ export interface Declaration {
   layer: number;
   specificity: Specificity;
   order: number;
+  /** The complex selector that matched (empty for inline style). */
+  selector: string;
 }
 
 /** True if `x` beats `y` in the cascade. */
@@ -241,17 +243,13 @@ function walkRules(
   }
 }
 
-/**
- * The authored value that wins for `property` on `el` (or its ::before/::after),
- * or null if nothing authored applies (inherited or default) or the winner is a
- * keyword like `inherit`. `skipSheet` excludes a sheet, e.g. Redlyne's previews.
- */
-export function readWinningValue(
+/** The winning declaration for `property`, or null if nothing authored applies. */
+export function readWinning(
   el: Element,
   property: string,
   pseudo: Pseudo = '',
   skipSheet?: (s: CSSStyleSheet) => boolean,
-): string | null {
+): Declaration | null {
   let best: Declaration | null = null;
   const consider = (d: Declaration) => { if (!best || wins(d, best)) best = d; };
 
@@ -274,24 +272,88 @@ export function readWinningValue(
       const decl = readDecl(rule.style, property);
       if (!decl) return;
       let spec: Specificity | null = null;
+      let selector = '';
       for (const complex of splitSelectorList(rule.selectorText)) {
         const target = selectorForTarget(complex, pseudo);
         if (!target) continue;
         try { if (!el.matches(target)) continue; } catch { continue; }
         const s = specificity(complex);
-        if (!spec || compareSpecificity(s, spec) > 0) spec = s;
+        if (!spec || compareSpecificity(s, spec) > 0) { spec = s; selector = complex; }
       }
-      if (spec) consider({ ...decl, inline: false, layer, specificity: spec, order });
+      if (spec) consider({ ...decl, inline: false, layer, specificity: spec, order, selector });
     });
   }
 
   if (!pseudo) {
     const style = (el as HTMLElement).style;
     const decl = style ? readDecl(style, property) : null;
-    if (decl) consider({ ...decl, inline: true, layer: Infinity, specificity: [0, 0, 0], order: Infinity });
+    if (decl) consider({ ...decl, inline: true, layer: Infinity, specificity: [0, 0, 0], order: Infinity, selector: '' });
   }
+  return best;
+}
 
-  const winner = best as Declaration | null;
+/**
+ * The authored value that wins for `property` on `el` (or its ::before/::after),
+ * or null if nothing authored applies (inherited or default) or the winner is a
+ * keyword like `inherit`. `skipSheet` excludes a sheet, e.g. Redlyne's previews.
+ */
+export function readWinningValue(
+  el: Element,
+  property: string,
+  pseudo: Pseudo = '',
+  skipSheet?: (s: CSSStyleSheet) => boolean,
+): string | null {
+  const winner = readWinning(el, property, pseudo, skipSheet);
   if (!winner) return null;
   return DEFERRING.has(winner.value.toLowerCase()) ? null : winner.value;
+}
+
+/** Undo CSS escapes in an identifier: "hover\\:bg-red-500" -> "hover:bg-red-500", "\\32xl" -> "2xl". */
+export function unescapeIdent(id: string): string {
+  return id.replace(/\\([0-9a-fA-F]{1,6}\s?|.)/g, (_, esc: string) =>
+    /^[0-9a-fA-F]/.test(esc) ? String.fromCodePoint(parseInt(esc, 16)) : esc);
+}
+
+/**
+ * The class on the element that a winning selector comes from, e.g. "bg-red-500"
+ * for ".bg-red-500" or "md:p-4" for ".md\\:p-4". Only when exactly one of the
+ * element's own classes appears in the selector's last part, so rules like
+ * ".card > p" (class on a parent) or ".btn.btn-primary" (ambiguous) give null.
+ */
+export function classFromSelector(selector: string, classList: readonly string[]): string | null {
+  if (!selector) return null;
+  // The compound that targets the element itself: after the last top-level combinator.
+  let depth = 0, start = 0;
+  for (let i = 0; i < selector.length; i++) {
+    const ch = selector[i];
+    if (ch === '\\') {
+      // Skip the escape; a hex escape like "\\2c " also swallows one space.
+      const hex = /^[0-9a-fA-F]{1,6}\s?/.exec(selector.slice(i + 1));
+      i += hex ? hex[0].length : 1;
+      continue;
+    }
+    if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    else if (depth === 0 && /[\s>+~]/.test(ch)) start = i + 1;
+  }
+  const last = selector.slice(start);
+  const own = new Set(classList);
+  const found = new Set<string>();
+  for (const m of last.matchAll(/\.((?:\\[0-9a-fA-F]{1,6}\s?|\\.|[-\w]|[^\0-\x7f])+)/g)) {
+    const name = unescapeIdent(m[1]);
+    if (own.has(name)) found.add(name);
+  }
+  return found.size === 1 ? [...found][0] : null;
+}
+
+/** The class an authored value comes from, if the winning rule is a single class on the element. */
+export function readWinningClass(
+  el: Element,
+  property: string,
+  pseudo: Pseudo = '',
+  skipSheet?: (s: CSSStyleSheet) => boolean,
+): string | null {
+  const winner = readWinning(el, property, pseudo, skipSheet);
+  if (!winner || winner.inline) return null;
+  return classFromSelector(winner.selector, Array.from(el.classList));
 }

@@ -36,6 +36,8 @@ export const ChangeRecordSchema = z.object({
     authored: z.string().nullable(),
     computed: z.string(),
     token: z.string().nullable(),
+    /** The element's class the authored value comes from, e.g. "bg-red-500". */
+    class: z.string().nullable().optional(),
   }),
   after: z.object({
     value: z.string(),

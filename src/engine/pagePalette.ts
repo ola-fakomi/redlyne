@@ -130,23 +130,6 @@ export function getPagePalette(): { tokens: Swatch[]; used: Swatch[] } {
 export function colorTokenFor(el: Element, property: string): string | null {
   const tracked = getTrackedValue(el, property);
   if (tracked !== undefined) return cssVarName(tracked);
-  return cssVarName(readWinningAuthored(el, property));
+  return cssVarName(readAuthored(el, property));
 }
 
-/**
- * Authored value most likely to apply: inline style, else the last matching
- * rule (later rules win at equal specificity; on Tailwind sites utilities come
- * after the preflight reset, which readAuthored's first match would return).
- * Not a full cascade: specificity and !important are ignored.
- */
-function readWinningAuthored(el: Element, property: string): string | null {
-  const inline = (el as HTMLElement).style?.getPropertyValue(property).trim();
-  if (inline) return inline;
-  let last: string | null = null;
-  forEachStyleRule(rule => {
-    const val = rule.style.getPropertyValue(property).trim();
-    if (!val) return;
-    try { if (el.matches(rule.selectorText)) last = val; } catch { /* bad selector */ }
-  });
-  return last ?? readAuthored(el, property);
-}

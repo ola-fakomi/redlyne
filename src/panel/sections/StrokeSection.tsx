@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
+import { SectionHeader } from '../controls/SectionHeader';
 import { EyeLinearIcon, EyeOffLinearIcon, MinusLinearIcon } from '@solar-icons/react';
 import { FillPicker } from '../controls/FillPicker';
 import { NumericField } from '../controls/NumericField';
@@ -8,6 +9,9 @@ import { colorTokenFor } from '@/engine/pagePalette';
 import { cn } from '@/lib/utils';
 
 const CHECKER = 'repeating-conic-gradient(#666 0% 25%, #444 0% 50%) 0 0 / 8px 8px';
+
+/** Figma's default stroke color. */
+const DEFAULT_STROKE = '#000000';
 
 const HIDDEN_STROKE = {
   'border-top-color': 'transparent', 'border-right-color': 'transparent',
@@ -135,6 +139,15 @@ export function StrokeSection({ el, get, getOrig, set }: Props) {
     setAllWidths('0px');
   }
 
+  const canAdd = isNone && !vis.hidden;
+
+  /** + : give an element with no stroke Figma's default (1px solid black), and open the picker. */
+  function handleAdd() {
+    if (!canAdd) return;
+    handleSolidChange('#000000', 100, DEFAULT_STROKE);
+    setPickerOpen(true);
+  }
+
   function setAllWidths(v: string) {
     set('border-top-width',    v, 'Change border width');
     set('border-right-width',  v, 'Change border width');
@@ -179,6 +192,13 @@ export function StrokeSection({ el, get, getOrig, set }: Props) {
   };
 
   return (
+    <>
+    <SectionHeader
+      title="Stroke"
+      onAdd={handleAdd}
+      addDisabled={!canAdd}
+      addTitle={canAdd ? 'Add stroke' : 'One stroke per element for now. Edit the stroke below.'}
+    />
     <div className="px-3 pb-3 pt-1 space-y-1">
       {/* Color swatch row */}
       <div className="flex items-center gap-1">
@@ -348,5 +368,6 @@ export function StrokeSection({ el, get, getOrig, set }: Props) {
         </div>
       )}
     </div>
+    </>
   );
 }

@@ -3,7 +3,7 @@
  * Falls back to computed values for cross-origin sheets.
  */
 
-import { readWinningValue } from './cascade';
+import { readWinningValue, readWinningClass } from './cascade';
 import { isPreviewSheet } from './overlay';
 
 /** Read a computed style value. Always returns something. */
@@ -19,6 +19,15 @@ export function readComputed(el: Element, property: string, pseudo: '' | '::befo
 export function readAuthored(el: Element, property: string, pseudo: '' | '::before' | '::after' = ''): string | null {
   try {
     return readWinningValue(el, property, pseudo, isPreviewSheet);
+  } catch {
+    return null;
+  }
+}
+
+/** The element's own class that the winning rule comes from (e.g. "bg-red-500"), or null. */
+export function readAuthoredClass(el: Element, property: string, pseudo: '' | '::before' | '::after' = ''): string | null {
+  try {
+    return readWinningClass(el, property, pseudo, isPreviewSheet);
   } catch {
     return null;
   }

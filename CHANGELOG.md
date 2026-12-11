@@ -18,6 +18,11 @@ Redlyne uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **HEX / RGB / HSL** switch and a copy button in the picker. The value field accepts pasted colors in any format (`#fff`, `rgb(…)`, `hsl(…)`), including alpha.
 - **Keyboard and touch** support for the picker: arrow keys (Shift for steps of 10), Home/End, pointer events, and screen-reader labels.
 - **Shadow color** in Effects now opens the full color picker.
+- **Fill and Stroke +** buttons: on an element with no fill, + adds Figma's default fill (#d9d9d9); with no stroke, + adds a 1px solid black stroke. The + is disabled when there already is one.
+- The prompt's From value names the **Tailwind class** the value comes from, e.g. `bg-red-500 (#ef4444)`, so Claude Code can search for it directly.
+- **All colors in the prompt are hex** (`#rrggbb`, or `#rrggbbaa` when translucent), whatever the page wrote.
+- **Lab page** in the demo app (`?tab=lab`): one specimen per feature, and `pnpm test:e2e`, which drives the real extension on it.
+- **Test build** (`pnpm build:test`): yellow TEST icon, branch name and its own shortcut, to load unpacked next to an installed Redlyne.
 
 ### Fixed
 
@@ -31,6 +36,10 @@ Redlyne uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - New gradient stops take the color already at that point instead of grey.
 - Changing a solid fill no longer adds a no-op `background-image: none → none` row to the prompt.
 - Picking a stroke color on an element with no border now adds a 1px solid stroke so the change is visible.
+- **Undo (Ctrl/Cmd+Z) stepped back too far**: it removed every edit to a property at once. It now goes back one edit at a time, restoring the previous value on the page and in the prompt. Edits made together (a stroke pick sets width, style and color) and a whole drag undo as one step.
+- **The prompt's From values were often wrong**: they came from the first CSS rule that matched (on Tailwind sites, the reset) and could record the new value as the old one. They now come from the rule that actually applies (inline style, !important, @layer, specificity, source order, active @media), read with previews switched off.
+- Changes that leave an element as it was (e.g. `0px → 0px`, or setting a color back) are dropped from the prompt.
+- Pseudo-element (`::before`/`::after`) changes now get real From values, and reverting them from the Changes tab removes their preview.
 
 ### Changed
 

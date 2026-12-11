@@ -57,6 +57,21 @@ pnpm test
 
 Tests live in `tests/`. Add a test for any new prompt-generation logic.
 
+### End-to-end checks
+
+```bash
+pnpm test:e2e
+```
+
+Builds the test extension, starts the demo app, and drives the real panel on its Lab page
+(`http://localhost:5173/?tab=lab` when you run `pnpm demo`): fills, strokes, text color,
+pseudo-elements, undo, the + buttons, and the copied prompt. Add `HEADED=1` to watch it.
+The checks are in `e2e/lab.mjs` and the page in `fixtures/react-vite-tailwind/src/components/TestLab.tsx`.
+When you add a feature, add a specimen to the Lab page and a check for it.
+
+First time only: `pnpm --dir fixtures/react-vite-tailwind install` and
+`pnpm exec playwright install chromium`.
+
 ## Code style
 
 - TypeScript strict mode is on.

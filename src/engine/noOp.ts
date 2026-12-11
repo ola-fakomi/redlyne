@@ -1,7 +1,8 @@
 import { type ChangeRecord } from '../schema';
 
 const norm = (v: string) => v.trim().toLowerCase().replace(/\s+/g, ' ');
-const hasVar = (v: string) => /var\(/i.test(v);
+/** A design token reference. Tailwind's own var(--tw-…) plumbing doesn't count. */
+const hasVar = (v: string) => /var\(\s*--(?!tw-)/i.test(v);
 
 /**
  * True when the new value leaves the element as it was: it renders the same

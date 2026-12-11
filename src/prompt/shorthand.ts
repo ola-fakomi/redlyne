@@ -4,6 +4,7 @@
  */
 
 import { type ChangeRecord } from '../schema';
+import { fromValue, toValue } from './format';
 
 export interface DisplayChange {
   property: string;
@@ -16,7 +17,7 @@ export interface DisplayChange {
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function fromStr(changes: ChangeRecord[]): string {
-  const vals = changes.map(c => c.before.authored ?? c.before.computed);
+  const vals = changes.map(fromValue);
   const unique = new Set(vals);
   return unique.size === 1 ? [...unique][0] : vals.join(' ');
 }
@@ -29,8 +30,8 @@ function allSameTo(changes: ChangeRecord[]): boolean {
 function toDisplayChange(c: ChangeRecord): DisplayChange {
   return {
     property: c.property,
-    from:     c.before.authored ?? c.before.computed,
-    to:       c.after.value,
+    from:     fromValue(c),
+    to:       toValue(c),
     dynamic:  c.dynamic_content || undefined,
     media:    c.breakpoint.applies === 'current' ? (c.breakpoint.active_media[0] ?? 'current') : undefined,
   };
@@ -78,7 +79,7 @@ export function mergeForDisplay(changes: ChangeRecord[]): DisplayChange[] {
       output.push({
         property: group.short,
         from:     fromStr(present),
-        to:       present[0].after.value,
+        to:       toValue(present[0]),
         dynamic:  present.some(c => c.dynamic_content) || undefined,
         media:    present.some(c => c.breakpoint.applies === 'current')
           ? (present.find(c => c.breakpoint.applies === 'current')?.breakpoint.active_media[0] ?? 'current')
@@ -107,8 +108,8 @@ export function mergeForDisplay(changes: ChangeRecord[]): DisplayChange[] {
     if (rowGap.after.value === colGap.after.value) {
       output.push({
         property: 'gap',
-        from: `${rowGap.before.authored ?? rowGap.before.computed} / ${colGap.before.authored ?? colGap.before.computed}`,
-        to:   rowGap.after.value,
+        from: `${fromValue(rowGap)} / ${fromValue(colGap)}`,
+        to:   toValue(rowGap),
       });
       handled.add('row-gap');
       handled.add('column-gap');

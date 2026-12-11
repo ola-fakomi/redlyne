@@ -7,6 +7,7 @@
 import { type ChangeSet, type ElementRecord, type ChangeRecord } from '../schema';
 import { type RedlyneSettings, loadSettings } from '../engine/settings';
 import { generateCompact } from './compact';
+import { fromValue, toValue } from './format';
 
 /** Sanitize page-derived strings to prevent prompt injection (SEC-1). */
 function sanitize(value: string, maxLen = 200): string {
@@ -135,8 +136,8 @@ function changesTable(changes: ChangeRecord[]): string {
   rows.push('| # | Description | CSS | From | To | Screen size |');
   rows.push('| --- | --- | --- | --- | --- | --- |');
   changes.forEach((c, i) => {
-    const from = sanitize(c.before.authored ?? c.before.computed, 80);
-    const to = sanitize(c.after.value, 80);
+    const from = sanitize(fromValue(c), 80);
+    const to = sanitize(toValue(c), 80);
     const desc = sanitize(c.description || describeChange(c.property, c.before.computed, c.after.value), 120);
     const screen = formatScreenSize(c.breakpoint.applies);
     rows.push(`| ${i + 1} | ${desc} | ${c.property} | ${from} | ${to} | ${screen} |`);

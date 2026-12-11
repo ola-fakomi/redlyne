@@ -26,10 +26,9 @@ import {
   totalCount,
   markAllCopied,
   revertAll,
-  revertChange,
-  popUndo,
+  undo,
 } from '@/engine/changeTracker';
-import { clearAllPreviews, removePreview } from '@/engine/overlay';
+import { clearAllPreviews } from '@/engine/overlay';
 import { generateCopiedText } from '@/prompt/generator';
 import { estimateTokens } from '@/prompt/compact';
 import {
@@ -224,6 +223,7 @@ export function Panel({ shadowHost, onClose }: Props) {
   const [changeSet, setChangeSet]       = useState<ChangeSet>(getChangeSet());
   const [copyLabel, setCopyLabel]       = useState<'default' | 'copied'>('default');
   const [tab, setTab]                   = useState('design');
+  const [undoTick, setUndoTick]         = useState(0);
   const [layersOpen, setLayersOpen]     = useState(false);
   const [layerTree, setLayerTree]       = useState<LayerNodeData | null>(null);
   const [layerExpanded, setLayerExpanded] = useState<Set<string>>(new Set());
@@ -304,12 +304,9 @@ export function Panel({ shadowHost, onClose }: Props) {
       }
       if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
         e.preventDefault();
-        const entry = popUndo();
-        if (entry) {
-          const domEl = document.querySelector(`[data-redlyne-track="${entry.elementId}"]`);
-          if (domEl) removePreview(domEl, entry.property);
-          revertChange(entry.elementId, entry.changeId);
+        if (undo()) {
           setChangeSet({ ...getChangeSet() });
+          setUndoTick(t => t + 1); // remount the Design tab so it shows the restored values
         }
       }
       if (e.key === 'Escape') {
@@ -741,7 +738,7 @@ export function Panel({ shadowHost, onClose }: Props) {
               <TabsContent value="design" className="mt-0">
                 {selectedEl ? (
                   <DesignErrorBoundary onReset={() => setSelectedEl(null)}>
-                    <DesignTab el={selectedEl} onChangeRecorded={refreshChanges} />
+                    <DesignTab key={undoTick} el={selectedEl} onChangeRecorded={refreshChanges} />
                   </DesignErrorBoundary>
                 ) : (
                   <div className="flex flex-col items-center justify-center h-32 gap-2 text-panel-text-label">

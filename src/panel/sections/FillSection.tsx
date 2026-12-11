@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { SectionHeader } from '../controls/SectionHeader';
 import { EyeLinearIcon, EyeOffLinearIcon, MinusLinearIcon } from '@solar-icons/react';
 import { FillPicker, FillMode } from '../controls/FillPicker';
 import { usePreviewHide } from '../controls/usePreviewHide';
@@ -232,6 +233,9 @@ function FillRow({ mode, bgColor, bgImage, isChanged, hidden, tokenName, onSwatc
 
 // ── Main section ──────────────────────────────────────────────────────────────
 
+/** Figma's default fill for a new shape. */
+const DEFAULT_FILL = '#D9D9D9';
+
 const HIDDEN_FILL = { 'background-color': 'transparent', 'background-image': 'none' };
 
 export function FillSection({ el, get, getOrig, set }: Props) {
@@ -241,9 +245,12 @@ export function FillSection({ el, get, getOrig, set }: Props) {
   // <img> elements: use content: url(...) override instead of background-image
   if (el.tagName === 'IMG') {
     return (
-      <div className="px-3 pb-3 pt-1">
-        <ImgSourceEditor el={el} get={get} getOrig={getOrig} set={set} />
-      </div>
+      <>
+        <SectionHeader title="Fill" />
+        <div className="px-3 pb-3 pt-1">
+          <ImgSourceEditor el={el} get={get} getOrig={getOrig} set={set} />
+        </div>
+      </>
     );
   }
 
@@ -277,6 +284,15 @@ export function FillSection({ el, get, getOrig, set }: Props) {
     if (filter) set('filter', filter, 'Change image adjustments');
   }
 
+  const isNone = mode === 'solid' && isTransparent(bgColor) && !vis.hidden;
+
+  /** + : give an element with no fill Figma's default fill, and open the picker. */
+  function handleAdd() {
+    if (!isNone) return;
+    set('background-color', DEFAULT_FILL, 'Add fill');
+    setPickerOpen(true);
+  }
+
   function handleRemove() {
     vis.reveal();
     setPickerOpen(false);
@@ -285,6 +301,13 @@ export function FillSection({ el, get, getOrig, set }: Props) {
   }
 
   return (
+    <>
+    <SectionHeader
+      title="Fill"
+      onAdd={handleAdd}
+      addDisabled={!isNone}
+      addTitle={isNone ? 'Add fill' : 'One fill per element for now. Edit the fill below.'}
+    />
     <div className="px-3 pb-3 pt-1 space-y-1">
       <FillRow
         mode={mode}
@@ -313,5 +336,6 @@ export function FillSection({ el, get, getOrig, set }: Props) {
         </div>
       )}
     </div>
+    </>
   );
 }

@@ -1,0 +1,51 @@
+/*
+ * Hand-written CSS for the Lab page. Each rule exists to exercise one thing
+ * Redlyne reads: tokens, the cascade, pseudo-elements and so on.
+ */
+
+:root {
+  --brand: #6366f1;          /* a plain color token */
+  --primary: 222 47% 11%;    /* a shadcn-style HSL channel token */
+  --lab-gap: 6px;
+}
+
+.lab-token-fill  { background-color: var(--brand); }
+.lab-shadcn-fill { background-color: hsl(var(--primary)); }
+.lab-token-text  { color: var(--brand); }
+
+/* Fills written as hex in the source (the prompt should show #0ea5e9) */
+.lab-hex-fill { background-color: #0ea5e9; }
+
+/* Image fill */
+.lab-image-fill {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='8' height='8' fill='%23f59e0b'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%23f59e0b'/%3E%3C/svg%3E");
+  background-size: 16px 16px;
+}
+
+/* Pseudo-element fills */
+.lab-pseudo { position: relative; }
+.lab-pseudo::before {
+  content: '';
+  position: absolute; left: 8px; top: 8px; width: 24px; height: 24px; border-radius: 6px;
+  background-color: #f43f5e;
+}
+.lab-pseudo::after {
+  content: '';
+  position: absolute; right: 8px; bottom: 8px; width: 24px; height: 24px; border-radius: 999px;
+  background-color: #14b8a6;
+}
+
+/* Cascade cases: the From value must be the rule that wins */
+@layer lab-base {
+  .lab-cascade { padding-top: 2px; }            /* loses: layered */
+}
+.lab-cascade { padding-top: 14px; }             /* wins over the layer */
+#lab-cascade.lab-cascade { margin-top: 10px; }  /* wins: id + class */
+.lab-cascade { margin-top: 2px; }               /* loses: lower specificity */
+.lab-cascade { border-radius: 2px; }
+.lab-cascade { border-radius: 12px; }           /* wins: later */
+.lab-cascade { letter-spacing: 1px !important; }/* wins: !important */
+#lab-cascade { letter-spacing: 3px; }
+.lab-cascade { padding-left: var(--lab-gap); }  /* var() kept as written */
+.lab-cascade { height: 40px; }
+@media (max-width: 100px) { .lab-cascade { height: 99px; } } /* never matches */

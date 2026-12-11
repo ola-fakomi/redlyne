@@ -11,6 +11,7 @@ import {
   RefreshLinearIcon, FlipHorizontalLinearIcon, FlipVerticalLinearIcon,
 } from '@solar-icons/react';
 import { applyPreview } from '@/engine/overlay';
+import { SectionHeader } from './controls/SectionHeader';
 import { recordChange } from '@/engine/changeTracker';
 import { describeChange } from '@/prompt/generator';
 import { AutoLayoutSection } from './sections/AutoLayoutSection';
@@ -49,26 +50,6 @@ function makeAccessors(el: Element) {
   }
 
   return { get, getOrig, set };
-}
-
-/** Figma-style section header with + button on the right */
-function SectionHeader({ title, onAdd }: { title: string; onAdd?: () => void }) {
-  return (
-    <div className="flex items-center justify-between px-3 h-10 border-t border-panel-border shrink-0">
-      <span className="text-[13px] font-semibold text-panel-text-primary">{title}</span>
-      {onAdd !== undefined && (
-        <button
-          onClick={onAdd}
-          className="flex items-center justify-center w-5 h-5 rounded text-panel-text-label hover:text-panel-text-primary hover:bg-panel-row-hover"
-        >
-          <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-            <line x1="5" y1="1" x2="5" y2="9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-            <line x1="1" y1="5" x2="9" y2="5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-          </svg>
-        </button>
-      )}
-    </div>
-  );
 }
 
 /** Collapsed section — header only, no content */
@@ -532,7 +513,6 @@ export function DesignTab({ el, onChangeRecorded }: Props) {
       )}
 
       {/* ── Fill ───────────────────────────── */}
-      <SectionHeader title="Fill" onAdd={() => {}} />
       <FillSection {...sectionProps} />
       <PseudoFillSection
         el={el}
@@ -540,7 +520,6 @@ export function DesignTab({ el, onChangeRecorded }: Props) {
       />
 
       {/* ── Stroke ─────────────────────────── */}
-      <SectionHeader title="Stroke" onAdd={() => {}} />
       <StrokeSection {...sectionProps} />
 
       {/* ── Effects ────────────────────────── */}
