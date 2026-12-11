@@ -33,6 +33,22 @@ cd ../..
 pnpm dev
 ```
 
+### Testing a branch next to an installed Redlyne
+
+```bash
+pnpm build:test
+```
+
+This builds whatever branch is checked out into `output/test/chrome-mv3`. Load that folder
+unpacked once. It can sit next to an installed Redlyne without clashing:
+
+- yellow **TEST** icon, and a TEST badge in the panel header
+- the branch and commit in its name (`*` means it was built with uncommitted changes)
+- its own shortcut, Alt+Shift+T
+
+After switching branches or making changes, run `pnpm build:test` again and click the reload
+icon on its card in `chrome://extensions`. The folder stays the same, so you never load it again.
+
 ## Run tests
 
 ```bash
